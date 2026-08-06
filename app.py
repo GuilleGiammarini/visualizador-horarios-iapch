@@ -97,6 +97,12 @@ def cargar_datos():
             return f"{h_inicio} a {h_fin}"
         return str(hora_str)
 
+    df["Hora"] = df["Hora"].apply(normalizar_hora)
+    return df
+
+# Asignación global de los datos cargados
+df = cargar_datos()
+
 def generar_pdf(df_exportar):
     buffer = io.BytesIO()
     # Hoja A4 en orientación horizontal (landscape) con márgenes pequeños
@@ -140,7 +146,6 @@ def generar_pdf(df_exportar):
     datos = [datos_header] + datos_filas
 
     # Calcular ancho total disponible en A4 landscape (~790 puntos)
-    # Distribuir ancho equitativo según la cantidad de columnas
     num_cols = len(df_exportar.columns)
     ancho_disponible = 790
     ancho_columna = ancho_disponible / num_cols if num_cols > 0 else 100
