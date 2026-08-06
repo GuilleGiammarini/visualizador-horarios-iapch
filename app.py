@@ -97,15 +97,9 @@ def cargar_datos():
             return f"{h_inicio} a {h_fin}"
         return str(hora_str)
 
-    df["Hora"] = df["Hora"].apply(normalizar_hora)
-    return df
-
-df = cargar_datos()
-
-# Función auxiliar para generar el archivo PDF
 def generar_pdf(df_exportar):
     buffer = io.BytesIO()
-    # Hoja A4 horizontal
+    # Hoja A4 en orientación horizontal (landscape) con márgenes pequeños
     doc = SimpleDocTemplate(
         buffer,
         pagesize=landscape(A4),
@@ -123,22 +117,43 @@ def generar_pdf(df_exportar):
     elements.append(Paragraph("<b>Visualizador de Horarios - IAPCH</b>", title_style))
     elements.append(Spacer(1, 10))
 
-    # Matriz con encabezados + contenido en texto
-    datos = [df_exportar.columns.tolist()] + df_exportar.astype(str).values.tolist()
+    # Estilos de celda con ajuste automático de texto (Word Wrap)
+    style_header = styles['Normal'].clone('HeaderStyle')
+    style_header.fontName = 'Helvetica-Bold'
+    style_header.fontSize = 8
+    style_header.textColor = colors.whitesmoke
+    style_header.alignment = 1  # Centrado
+
+    style_cell = styles['Normal'].clone('CellStyle')
+    style_cell.fontName = 'Helvetica'
+    style_cell.fontSize = 7
+    style_cell.leading = 9     # Interlineado para textos de múltiples líneas
+    style_cell.alignment = 1   # Centrado
+
+    # Convertir encabezados y contenido a objetos Paragraph para permitir salto de línea
+    datos_header = [Paragraph(str(col), style_header) for col in df_exportar.columns]
+    
+    datos_filas = []
+    for fila in df_exportar.astype(str).values:
+        datos_filas.append([Paragraph(cell, style_cell) for cell in fila])
+
+    datos = [datos_header] + datos_filas
+
+    # Calcular ancho total disponible en A4 landscape (~790 puntos)
+    # Distribuir ancho equitativo según la cantidad de columnas
+    num_cols = len(df_exportar.columns)
+    ancho_disponible = 790
+    ancho_columna = ancho_disponible / num_cols if num_cols > 0 else 100
+    col_widths = [ancho_columna] * num_cols
 
     # Creación y estilo de la tabla PDF
-    tabla = Table(datos, repeatRows=1)
+    tabla = Table(datos, colWidths=col_widths, repeatRows=1)
     tabla.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1b365d')),
-        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, 0), 8),
-        ('BOTTOMPADDING', (0, 0), (-1, 0), 6),
-        ('TOPPADDING', (0, 0), (-1, 0), 6),
-        ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
-        ('FONTSIZE', (0, 1), (-1, -1), 7),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 5),
+        ('TOPPADDING', (0, 0), (-1, 0), 5),
         ('BACKGROUND', (0, 1), (-1, -1), colors.HexColor('#f8f9fa')),
         ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#e9ecef')),
     ]))
