@@ -3,3 +3,4 @@ starlette<0.40.0
 pandas
 openpyxl
 Pillow
+reportlab

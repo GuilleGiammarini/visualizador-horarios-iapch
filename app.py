@@ -1,7 +1,14 @@
-import streamlit as st
-import pandas as pd
-from urllib.parse import quote
+import io
 import re
+from urllib.parse import quote
+import pandas as pd
+import streamlit as st
+
+# Módulos para generación de PDF
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 # 1. Configuración de la página
 st.set_page_config(
@@ -67,7 +74,6 @@ def cargar_datos():
         if not val_str:
             return ""
         
-        # Detectar el número de año usando expresiones regulares
         match = re.search(r'(\d+)', val_str)
         if match:
             num = match.group(1)
@@ -95,6 +101,52 @@ def cargar_datos():
     return df
 
 df = cargar_datos()
+
+# Función auxiliar para generar el archivo PDF
+def generar_pdf(df_exportar):
+    buffer = io.BytesIO()
+    # Hoja A4 horizontal
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=landscape(A4),
+        rightMargin=15,
+        leftMargin=15,
+        topMargin=20,
+        bottomMargin=20
+    )
+    elements = []
+
+    styles = getSampleStyleSheet()
+    title_style = styles['Heading2']
+    title_style.textColor = colors.HexColor("#1b365d")
+    
+    elements.append(Paragraph("<b>Visualizador de Horarios - IAPCH</b>", title_style))
+    elements.append(Spacer(1, 10))
+
+    # Matriz con encabezados + contenido en texto
+    datos = [df_exportar.columns.tolist()] + df_exportar.astype(str).values.tolist()
+
+    # Creación y estilo de la tabla PDF
+    tabla = Table(datos, repeatRows=1)
+    tabla.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1b365d')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
+        ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, 0), 8),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 6),
+        ('TOPPADDING', (0, 0), (-1, 0), 6),
+        ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
+        ('FONTSIZE', (0, 1), (-1, -1), 7),
+        ('BACKGROUND', (0, 1), (-1, -1), colors.HexColor('#f8f9fa')),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#e9ecef')),
+    ]))
+
+    elements.append(tabla)
+    doc.build(elements)
+    buffer.seek(0)
+    return buffer
 
 # 5. Filtros en la barra lateral
 st.sidebar.markdown("### 🔍 Filtros de Búsqueda")
@@ -154,11 +206,21 @@ if busqueda:
     df_final = df_final[mask]
 
 # 7. Renderizado de resultados
-col1, col2 = st.columns([1, 4])
+col1, col2 = st.columns([1, 1])
 with col1:
     st.metric("Clases encontradas", len(df_final))
 
 if not df_final.empty:
+    with col2:
+        pdf_bytes = generar_pdf(df_final)
+        st.download_button(
+            label="📄 Descargar Tabla Filtrada (PDF)",
+            data=pdf_bytes,
+            file_name="horarios_filtrados.pdf",
+            mime="application/pdf",
+            use_container_width=True
+        )
+
     config_columnas = {
         "Cuatrimestre": st.column_config.TextColumn("Cuatrimestre", width="small"),
         "Carrera": st.column_config.TextColumn("Carrera", width="small"),
