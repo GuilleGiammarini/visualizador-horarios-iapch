@@ -103,15 +103,37 @@ def cargar_datos():
 # Asignación global de los datos cargados
 df = cargar_datos()
 
+def agregar_membrete(canvas, doc):
+    canvas.saveState()
+    ruta_imagen = "Membrete-UNVMHumanas.png"
+    if os.path.exists(ruta_imagen):
+        ancho_pagina, alto_pagina = doc.pagesize
+        # Posición en el extremo superior izquierdo
+        x = 15
+        y = alto_pagina - 55  # Ubicación según la altura de la página
+        ancho_imagen = 140
+        alto_imagen = 45
+        
+        canvas.drawImage(
+            ruta_imagen, 
+            x=x, 
+            y=y, 
+            width=ancho_imagen, 
+            height=alto_imagen, 
+            preserveAspectRatio=True, 
+            mask='auto'
+        )
+    canvas.restoreState()
+
 def generar_pdf(df_exportar):
     buffer = io.BytesIO()
-    # Hoja A4 en orientación horizontal (landscape) con márgenes pequeños
+    # Hoja A4 en orientación horizontal (landscape) con margen superior aumentado para el membrete
     doc = SimpleDocTemplate(
         buffer,
         pagesize=landscape(A4),
         rightMargin=15,
         leftMargin=15,
-        topMargin=20,
+        topMargin=55,
         bottomMargin=20
     )
     elements = []
@@ -164,7 +186,14 @@ def generar_pdf(df_exportar):
     ]))
 
     elements.append(tabla)
-    doc.build(elements)
+    
+    # Renderizado agregando el membrete a todas las páginas
+    doc.build(
+        elements,
+        onFirstPage=agregar_membrete,
+        onLaterPages=agregar_membrete
+    )
+    
     buffer.seek(0)
     return buffer
 
