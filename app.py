@@ -128,38 +128,40 @@ def agregar_membrete(canvas, doc):
 
 def generar_pdf(df_exportar):
     buffer = io.BytesIO()
-    # Hoja A4 en orientación horizontal (landscape) con margen superior aumentado para el membrete
+    # Mantenemos topMargin en 45 para dar espacio al membrete sin quitar demasiado espacio a la tabla
     doc = SimpleDocTemplate(
         buffer,
         pagesize=landscape(A4),
         rightMargin=15,
         leftMargin=15,
-        topMargin=55,
-        bottomMargin=20
+        topMargin=45,
+        bottomMargin=15
     )
     elements = []
 
     styles = getSampleStyleSheet()
     title_style = styles['Heading2']
     title_style.textColor = colors.HexColor("#1b365d")
+    title_style.fontSize = 12
+    title_style.leading = 14
     
     elements.append(Paragraph("<b>Visualizador de Horarios - IAPCH</b>", title_style))
-    elements.append(Spacer(1, 10))
+    elements.append(Spacer(1, 6))
 
-    # Estilos de celda con ajuste automático de texto (Word Wrap)
+    # Reducimos ligeramente el tamaño de fuente y paddings para evitar desbordamiento vertical
     style_header = styles['Normal'].clone('HeaderStyle')
     style_header.fontName = 'Helvetica-Bold'
-    style_header.fontSize = 8
+    style_header.fontSize = 7.5
+    style_header.leading = 9
     style_header.textColor = colors.whitesmoke
     style_header.alignment = 1  # Centrado
 
     style_cell = styles['Normal'].clone('CellStyle')
     style_cell.fontName = 'Helvetica'
-    style_cell.fontSize = 7
-    style_cell.leading = 9     # Interlineado para textos de múltiples líneas
+    style_cell.fontSize = 6.5
+    style_cell.leading = 8     # Interlineado compacto
     style_cell.alignment = 1   # Centrado
 
-    # Convertir encabezados y contenido a objetos Paragraph para permitir salto de línea
     datos_header = [Paragraph(str(col), style_header) for col in df_exportar.columns]
     
     datos_filas = []
@@ -168,27 +170,24 @@ def generar_pdf(df_exportar):
 
     datos = [datos_header] + datos_filas
 
-    # Calcular ancho total disponible en A4 landscape (~790 puntos)
     num_cols = len(df_exportar.columns)
     ancho_disponible = 790
     ancho_columna = ancho_disponible / num_cols if num_cols > 0 else 100
     col_widths = [ancho_columna] * num_cols
 
-    # Creación y estilo de la tabla PDF
     tabla = Table(datos, colWidths=col_widths, repeatRows=1)
     tabla.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1b365d')),
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('BOTTOMPADDING', (0, 0), (-1, 0), 5),
-        ('TOPPADDING', (0, 0), (-1, 0), 5),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 2),  # Padding reducido a 2
+        ('TOPPADDING', (0, 0), (-1, -1), 2),     # Padding reducido a 2
         ('BACKGROUND', (0, 1), (-1, -1), colors.HexColor('#f8f9fa')),
         ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#e9ecef')),
     ]))
 
     elements.append(tabla)
     
-    # Renderizado agregando el membrete a todas las páginas
     doc.build(
         elements,
         onFirstPage=agregar_membrete,
