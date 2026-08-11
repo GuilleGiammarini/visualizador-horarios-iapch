@@ -3,6 +3,7 @@ import re
 from urllib.parse import quote
 import pandas as pd
 import streamlit as st
+import os
 
 # Módulos para generación de PDF
 from reportlab.lib import colors
